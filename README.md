@@ -1,25 +1,27 @@
-# Flask & PostgreSQL Tasks API (Docker Compose)
+# 3-Tier Flask, PostgreSQL & Nginx Stack (Docker Compose)
 
-A lightweight REST API built with **Python (Flask)** and **PostgreSQL**, containerized and orchestrated using **Docker Compose**. This project demonstrates multi-container networking, database healthchecks, environment-based configuration, and persistent storage using named Docker volumes.
+A production-style 3-tier web application built with **Nginx**, **Python (Flask)**, and **PostgreSQL**, orchestrated with **Docker Compose**. This project demonstrates reverse proxy routing, internal network isolation, healthchecks, environment-based configuration, and persistent volume storage.
 
 ## Architecture
 
-- **`api` (`flask-api`)**: Python 3.12 Flask application serving `/tasks` endpoints on host port `8080` (mapped to container port `5000`).
+```text
+Client (Port 8080) ──▶ Nginx Reverse Proxy (Port 80) ──▶ Flask API (Internal Port 5000) ──▶ PostgreSQL (Port 5432)
+```
+
+- **`nginx` (`nginx-proxy`)**: Public entry point listening on host port `8080` and forwarding traffic to `api:5000`.
+- **`api` (`flask-api`)**: Python 3.12 Flask REST API isolated on the internal Docker network (`expose: 5000`).
 - **`db` (`postgres-db`)**: PostgreSQL 16 Alpine database storing task records in a persistent `pgdata` volume.
-
-## Prerequisites
-
-- [Docker](https://docker.com)
-- [Docker Compose](https://docker.com)
 
 ## Project Structure
 
 ```text
 docker-flask-postgres/
-├── app.py               # Flask REST API and database connection logic
+├── app.py               # Flask REST API and database logic
 ├── requirements.txt     # Python dependencies (Flask, psycopg2-binary)
 ├── Dockerfile           # Image definition for the Flask API
 ├── docker-compose.yml   # Multi-container orchestration, healthchecks, and volumes
+├── nginx/
+│   └── default.conf     # Nginx reverse proxy configuration
 ├── .env.example         # Template for required environment variables
 └── .gitignore           # Excludes .env and Python cache files
 ```
@@ -33,58 +35,56 @@ cd docker-flask-postgres
 ```
 
 ### 2. Configure Environment Variables
-Copy the example environment file and update the credentials if desired:
+Create a `.env` file in the project root:
 ```bash
 cp .env.example .env
 ```
 
-Default `.env` configuration:
+Or generate it directly:
 ```env
 DB_NAME=appdb
 DB_USER=postgres
-DB_PASSWORD=your_password_here
+DB_PASSWORD=secretpassword
 ```
 
-### 3. Build and Start the Containers
+### 3. Build and Start the Stack
 ```bash
 docker compose up -d --build
 ```
 
-Verify both containers are running and healthy:
+Verify all three containers are running:
 ```bash
 docker compose ps
 ```
 
 ## API Usage
 
+All requests go through Nginx on port `8080`:
+
 ### Create a Task
 ```bash
 curl -X POST http://localhost:8080/tasks \
   -H "Content-Type: application/json" \
-  -d '{"title": "Master Docker Compose"}'
-```
-
-**Example Response:**
-```json
-{
-  "id": 1,
-  "title": "Master Docker Compose"
-}
+  -d '{"title": "Deploy 3-Tier Docker Stack"}'
 ```
 
 ### Get All Tasks
 ```bash
-curl http://localhost:8080/tasks
+curl -i http://localhost:8080/tasks
 ```
 
-## Data Persistence & Cleanup
+### Health Check
+```bash
+curl http://localhost:8080/health
+```
 
-- **Stop containers while keeping database records:**
+## Cleanup
+
+- **Stop containers while preserving database records:**
   ```bash
   docker compose down
   ```
-- **Stop containers and delete all stored database data (reset volume):**
+- **Stop containers and remove stored database data:**
   ```bash
   docker compose down -v
   ```
-
