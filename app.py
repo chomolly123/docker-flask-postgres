@@ -54,5 +54,10 @@ def add_task():
     conn.close()
     return jsonify({"id": new_id, "title": title}), 201
 
+@app.route("/health")
+def health():
+    return {"status": "live reload works!"}
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
+
